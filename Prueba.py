@@ -264,6 +264,8 @@ residuos_2 =modelo_2(df_INDPRO).resid
 
 
 
+
+
 if  __name__ == "__main__":
     df_INDPRO = cargar_datos()
     graficar_serie(df_INDPRO)
