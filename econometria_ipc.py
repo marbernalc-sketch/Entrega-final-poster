@@ -35,20 +35,26 @@ def cargar_datos():
 
 # IDENTIFICACIÓN DEL MODELO ======================================
 # 3. Gráfico de la serie original
-def graficar_serie(df_ipc):
+def graficar_serie(df_GDPC1):
     BASE_DIR = Path(__file__).resolve().parent
     plt.style.use('seaborn-v0_8')
     sns.set_palette("husl")
     plt.figure(figsize=(12, 6))
-    plt.plot(df_ipc.index, df_ipc['Valor'], label='Índice de Precios al Consumidor en EE.UU (1955-presente) ')
-    plt.xlabel('Año')
-    plt.ylabel('Variación Mensual del IPC (%)')
-    plt.title('Serie Temporal del Índice de Precios al Consumidor - EE.UU')
-    ticks = np.arange(1955, df_ipc.index.max().year + 1, 10)
-    plt.xticks(ticks=ticks, rotation=45)
-    plt.xlim(df_ipc.index.min(), df_ipc.index.max())
-    plt.savefig(BASE_DIR / "serie_original.png")  
-    plt.close()  
+    plt.plot(df_GDPC1.index, df_GDPC1['Valor'], label='GDPC1', color='steelblue')
+    plt.xlabel('Año', fontsize=11)
+    plt.ylabel('Miles de millones de dólares en  precios de 2017', fontsize=11)
+    plt.title('Producto Interno Bruto Real - EE.UU. (GDPC1)', fontsize=14, fontweight='bold')
+    import matplotlib.ticker as ticker
+    plt.gca().yaxis.set_major_formatter(ticker.StrMethodFormatter('{x:,.0f}'))
+    start_year = "1950-01-01"
+    end_year = f"{df_GDPC1.index.max().year + 1}-01-01"
+    ticks_fechas = pd.date_range(start=start_year, end=end_year, freq='10YS')
+    plt.xticks(ticks_fechas, labels=ticks_fechas.year, rotation=45)
+    plt.xlim(df_GDPC1.index.min(), df_GDPC1.index.max())
+    plt.legend(loc='upper left')
+    plt.tight_layout() 
+    plt.savefig(BASE_DIR / "serie_original.png", dpi=300)
+    plt.close()
 
 
 #  Gráficos FAC y FACP de la serie original 
@@ -62,31 +68,11 @@ def graficar_fac_facp(serie, sufijo="", archivo="fac_facp.png"):
     plt.close()
     print(f"Guardada: {archivo}")
 
-
-#  Logaritmo de la serie
-def logaritmo_y_graficar(df_ipc):
-    # Elimina ceros antes de aplicar logaritmo
-    df_sin_ceros = df_ipc[df_ipc['Valor'] > 0]
-    ipc_serie_log = np.log(df_sin_ceros['Valor'])
-    
-    # Gráfica de la serie logarítmica
-    BASE_DIR = Path(__file__).resolve().parent
-    plt.figure(figsize=(12, 6))
-    plt.plot(ipc_serie_log.index, ipc_serie_log, label='Serie Logarítmica')
-    plt.xlabel('Fecha')
-    plt.ylabel('Valor (log)')
-    plt.title('Serie Temporal Logarítmica')
-    plt.legend()
-    plt.savefig(BASE_DIR / "serie_logaritmica.png")
-    plt.close()
-    
-    # FAC, FACP de la serie logarítmica
-    graficar_fac_facp(ipc_serie_log.dropna().reset_index(drop=True), "Logarítmica", "fac_facp_log.png")
-    return ipc_serie_log
-
 # 4. Prueba de estacionariedad (ADF)
+#Se ajusta la prueba ADF para incluir tendencia y constante (regresión 'ct') ya que la serie muestra una clara tendencia ascendente a lo largo del tiempo. 
+# Esto permite evaluar si la serie es estacionaria alrededor de una tendencia determinista, lo cual es más apropiado para datos económicos como el PIB real.
 def prueba_adf(serie, nombre="Serie"):
-    result = adfuller(serie.dropna())
+    result = adfuller(serie.dropna(), regression='ct')
     print(f"\n── ADF: {nombre} ──")
     print(f"Estadístico: {result[0]:.4f}")
     print(f"p-valor:     {result[1]:.4f}")
@@ -105,6 +91,54 @@ def prueba_kpss(serie, nombre="Serie"):
     print("Valores críticos:")
     for nivel, valor in kpss_result[3].items():
         print(f"{nivel}: {valor}")
+
+        
+#  Logaritmo de la serie
+def logaritmo_y_graficar(df_GDPC1):
+    # Elimina ceros antes de aplicar logaritmo
+    df_sin_ceros = df_GDPC1[df_GDPC1['Valor'] > 0]
+    GDPC1_serie_log = np.log(df_sin_ceros['Valor'])
+    return GDPC1_serie_log
+
+ # Diferenciando la serie logarítmica para eliminar tendencia
+def diferenciar_serie_logaritmica(GDPC1_serie_log):
+    serie_log_diff = GDPC1_serie_log.diff().dropna()
+    return serie_log_diff
+
+    
+    # Gráfica de la serie con logarítmica y diferenciada
+# # Gráfica de la serie con logarítmica y diferenciada
+def graficar_serie_diferenciada(serie_log_diff):
+    BASE_DIR = Path(__file__).resolve().parent
+    
+    plt.figure(figsize=(12, 6))
+    plt.plot(serie_log_diff.index, serie_log_diff, label='Serie Logarítmica Diferenciada', color='mediumpurple')
+    plt.xlabel('Año')
+    plt.ylabel('Valor (log diferenciado)')
+    plt.title('Serie Temporal Logarítmica Diferenciada')
+    plt.legend(loc='upper left')
+    plt.tight_layout()
+    
+    # Esto guardará el archivo "serie_log_diferenciada.png" en tu carpeta
+    plt.savefig(BASE_DIR / "serie_log_diferenciada.png", dpi=300)
+    plt.close()
+    # FAC, FACP de la serie logarítmica diferenciada
+    graficar_fac_facp(serie_log_diff.dropna().reset_index(drop=True), "Log Diferenciada", "fac_facp_log_diferenciada.png")
+    return serie_log_diff
+
+# Prueba de estacionariedad (ADF) para la serie logarítmica diferenciada
+def prueba_adf_log_diferenciada(serie_log_diff, nombre="Serie Logarítmica Diferenciada"):
+    result = adfuller(serie_log_diff.dropna(), regression='c')
+    print(f"\n── ADF: {nombre} ──")
+    print(f"Estadístico: {result[0]:.4f}")
+    print(f"p-valor:     {result[1]:.4f}")
+    print(f"Lags:        {result[2]}")
+    print("Valores críticos:")
+    for key, val in result[4].items():
+        print(f"  {key}: {val:.4f}")
+
+
+
 
 # ESTIMACIÓN DE PARAMETROS =======================================
 # 5.Selección de orden ARMA (p, q) mediante AIC y BIC
@@ -305,15 +339,23 @@ def pronostico_arma(modelo, ipc_serie_original, pasos=12):
     print("Guardada: pronostico_ipc.png")
     
 if  __name__ == "__main__":
-    df_ipc = cargar_datos()
-    graficar_serie(df_ipc)
-    graficar_fac_facp(df_ipc['Valor'], "Original", "fac_facp_original.png")
-    prueba_adf(df_ipc['Valor'], "Original")
-    prueba_kpss(df_ipc['Valor'], "Original")
-    ipc_serie_log = logaritmo_y_graficar(df_ipc)
-    p, q = seleccionar_orden_arma(ipc_serie_log.dropna().reset_index(drop=True))
-    modelo = estimar_arma(ipc_serie_log.dropna().reset_index(drop=True), p, q)
-    pronostico_arma(modelo, df_ipc)
+    df_GDPC1 = cargar_datos()
+    graficar_serie(df_GDPC1)
+    graficar_fac_facp(df_GDPC1['Valor'], "Original", "fac_facp_original.png")
+    prueba_adf(df_GDPC1['Valor'], "Original")
+    prueba_kpss(df_GDPC1['Valor'], "Original")
+    GDPC1_serie_log = logaritmo_y_graficar(df_GDPC1)
+    pib_diferenciado = diferenciar_serie_logaritmica(GDPC1_serie_log)
+    graficar_serie_diferenciada(pib_diferenciado)
+    graficar_fac_facp(
+        pib_diferenciado.dropna().reset_index(drop=True), 
+        "Log Diferenciada", 
+        "fac_facp_log_diferenciada.png"
+    )
+    prueba_adf_log_diferenciada(serie_log_diff=pib_diferenciado.dropna(), nombre="PIB Real EE.UU. (Log + 1ra Dif)")  
+    p, q = seleccionar_orden_arma(GDPC1_serie_log.dropna().reset_index(drop=True))
+    modelo = estimar_arma(GDPC1_serie_log.dropna().reset_index(drop=True), p, q)
+    pronostico_arma(modelo, df_GDPC1, pasos=12)
     tabla_estimacion(modelo)
 
 
